@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Citizen Portal - Waste Management</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- QR Code generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-gray-100">
+
+  <!-- Header -->
+  <header class="bg-green-600 text-white p-4 text-center shadow-md">
+    <h1 class="text-2xl font-bold"><i class="fa-solid fa-recycle mr-2"></i>Waste Management System</h1>
+  </header>
+
+  <main class="p-6 max-w-5xl mx-auto">
+    <!-- Report Waste -->
+    <section class="bg-white shadow-lg rounded-xl p-6 mb-6">
+      <h2 class="text-xl font-semibold mb-4"><i class="fa-solid fa-dumpster mr-2 text-green-600"></i>Report Waste</h2>
+      <form id="reportForm" class="space-y-4">
+        <div>
+          <label class="block font-medium">Waste Type</label>
+          <select id="wasteType" class="w-full p-2 border rounded">
+            <option>Biodegradable</option>
+            <option>Recyclable</option>
+            <option>Hazardous</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-medium">Location</label>
+          <input type="text" id="location" placeholder="Enter location or landmark"
+                 class="w-full p-2 border rounded">
+        </div>
+
+        <div>
+          <label class="block font-medium">Upload Photo</label>
+          <input type="file" id="photo" class="w-full p-2 border rounded">
+        </div>
+
+        <button type="submit"
+                class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition">
+          Submit Report
+        </button>
+      </form>
+    </section>
+
+    <!-- QR Code + Map -->
+    <section id="extraSection" class="hidden bg-white shadow-lg rounded-xl p-6 mb-6">
+      <h2 class="text-xl font-semibold mb-4"><i class="fa-solid fa-qrcode mr-2 text-blue-600"></i>Your Request ID</h2>
+      <p class="mb-2">Scan this QR code to track your request:</p>
+      <div id="qrcode" class="mb-4"></div>
+      <div id="mapContainer" class="mt-4">
+        <h3 class="font-semibold mb-2"><i class="fa-solid fa-map-location-dot mr-2 text-red-500"></i>Location Map</h3>
+        <iframe id="mapFrame" class="w-full h-64 rounded-lg border"></iframe>
+      </div>
+    </section>
+
+    <!-- My Requests -->
+    <section class="bg-white shadow-lg rounded-xl p-6">
+      <h2 class="text-xl font-semibold mb-4"><i class="fa-solid fa-list-check mr-2 text-purple-600"></i>My Requests</h2>
+      <table class="w-full border text-center" id="statusTable">
+        <tr class="bg-gray-200">
+          <th class="p-2">Request ID</th>
+          <th class="p-2">Waste Type</th>
+          <th class="p-2">Location</th>
+          <th class="p-2">Status</th>
+        </tr>
+      </table>
+    </section>
+  </main>
+
+  <!-- JS -->
+  <script>
+    let reports = [];
+
+    document.getElementById("reportForm").addEventListener("submit", function(event) {
+      event.preventDefault();
+
+      let type = document.getElementById("wasteType").value;
+      let location = document.getElementById("location").value;
+      let requestId = "REQ" + Date.now().toString().slice(-6);
+
+      let newReport = { id: requestId, type: type, location: location, status: "Pending" };
+      reports.push(newReport);
+      localStorage.setItem("reports", JSON.stringify(reports));
+
+      displayReports();
+      showExtras(requestId, location);
+    });
+
+    function displayReports() {
+      let table = document.getElementById("statusTable");
+      table.innerHTML = `
+        <tr class="bg-gray-200">
+          <th class="p-2">Request ID</th>
+          <th class="p-2">Waste Type</th>
+          <th class="p-2">Location</th>
+          <th class="p-2">Status</th>
+        </tr>`;
+
+      reports.forEach(r => {
+        table.innerHTML += `
+          <tr>
+            <td class="p-2">${r.id}</td>
+            <td class="p-2">${r.type}</td>
+            <td class="p-2">${r.location}</td>
+            <td class="p-2">
+              <div class="w-full bg-gray-200 rounded-full h-4">
+                <div class="h-4 rounded-full ${r.status === "Pending" ? "bg-yellow-500 w-1/3" : "bg-green-600 w-full"}"></div>
+              </div>
+              <span class="text-sm">${r.status}</span>
+            </td>
+          </tr>`;
+      });
+    }
+
+    function showExtras(requestId, location) {
+      document.getElementById("extraSection").classList.remove("hidden");
+
+      // Generate QR Code
+      document.getElementById("qrcode").innerHTML = "";
+      new QRCode(document.getElementById("qrcode"), {
+        text: requestId,
+        width: 128,
+        height: 128
+      });
+
+      // Embed Google Maps
+      let mapUrl = "https://www.google.com/maps?q=" + encodeURIComponent(location) + "&output=embed";
+      document.getElementById("mapFrame").src = mapUrl;
+    }
+
+    window.onload = () => {
+      let saved = localStorage.getItem("reports");
+      if (saved) {
+        reports = JSON.parse(saved);
+        displayReports();
+      }
+    };
+  </script>
+</body>
+</html>

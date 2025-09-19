@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Dashboard - Waste Management</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- QR Scanner -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body class="bg-gray-100">
+
+  <!-- Header -->
+  <header class="bg-green-700 text-white p-4 text-center shadow-md">
+    <h1 class="text-2xl font-bold"><i class="fa-solid fa-user-shield mr-2"></i>Admin Dashboard</h1>
+  </header>
+
+  <main class="p-6 max-w-6xl mx-auto">
+    <!-- Summary Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+      <div class="bg-white p-6 rounded-xl shadow text-center">
+        <h3 class="text-lg font-semibold text-gray-600">Total Requests</h3>
+        <p id="totalRequests" class="text-3xl font-bold text-green-700">0</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow text-center">
+        <h3 class="text-lg font-semibold text-gray-600">Pending</h3>
+        <p id="pendingRequests" class="text-3xl font-bold text-yellow-600">0</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow text-center">
+        <h3 class="text-lg font-semibold text-gray-600">Completed</h3>
+        <p id="completedRequests" class="text-3xl font-bold text-blue-600">0</p>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="text-lg font-semibold mb-2">Requests by Status</h2>
+        <canvas id="statusChart"></canvas>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="text-lg font-semibold mb-2">Requests by Waste Type</h2>
+        <canvas id="typeChart"></canvas>
+      </div>
+    </section>
+
+    <!-- QR Code / ID Search -->
+    <section class="bg-white p-6 rounded-xl shadow mb-6">
+      <h2 class="text-xl font-semibold mb-4"><i class="fa-solid fa-qrcode mr-2 text-blue-600"></i>Search Request</h2>
+
+      <!-- Search by typing -->
+      <div class="flex gap-4 mb-4">
+        <input type="text" id="searchId" placeholder="Enter Request ID"
+               class="flex-1 p-2 border rounded">
+        <button onclick="searchRequest()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+          Search
+        </button>
+      </div>
+
+      <!-- OR Scan QR -->
+      <p class="text-gray-500 text-sm mb-2">Or scan QR code:</p>
+      <div id="qrReader" class="w-full max-w-sm mx-auto mb-4"></div>
+
+      <div id="searchResult" class="hidden">
+        <p class="mb-2 font-semibold">Request Details:</p>
+        <p id="resultDetails"></p>
+        <select id="updateStatus" class="p-2 border rounded mt-2">
+          <option value="Pending">Pending</option>
+          <option value="Completed">Completed</option>
+        </select>
+        <button onclick="updateRequest()" class="ml-2 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+          Update
+        </button>
+      </div>
+    </section>
+
+    <!-- All Requests Table -->
+    <section class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-xl font-semibold mb-4"><i class="fa-solid fa-table-list mr-2 text-purple-600"></i>All Requests</h2>
+      <table class="w-full border text-center" id="adminTable">
+        <tr class="bg-gray-200">
+          <th class="p-2">Request ID</th>
+          <th class="p-2">Waste Type</th>
+          <th class="p-2">Location</th>
+          <th class="p-2">Status</th>
+        </tr>
+      </table>
+    </section>
+  </main>
+
+  <!-- JS -->
+  <script>
+    let reports = JSON.parse(localStorage.getItem("reports")) || [];
+    let selectedId = null;
+
+    function updateDashboard() {
+      document.getElementById("totalRequests").textContent = reports.length;
+      document.getElementById("pendingRequests").textContent = reports.filter(r => r.status === "Pending").length;
+      document.getElementById("completedRequests").textContent = reports.filter(r => r.status === "Completed").length;
+
+      // Update table
+      let table = document.getElementById("adminTable");
+      table.innerHTML = `
+        <tr class="bg-gray-200">
+          <th class="p-2">Request ID</th>
+          <th class="p-2">Waste Type</th>
+          <th class="p-2">Location</th>
+          <th class="p-2">Status</th>
+        </tr>`;
+      reports.forEach(r => {
+        table.innerHTML += `
+          <tr>
+            <td class="p-2">${r.id}</td>
+            <td class="p-2">${r.type}</td>
+            <td class="p-2">${r.location}</td>
+            <td class="p-2">${r.status}</td>
+          </tr>`;
+      });
+
+      // Update charts
+      drawCharts();
+    }
+
+    function searchRequest() {
+      let id = document.getElementById("searchId").value.trim();
+      handleSearch(id);
+    }
+
+    function handleSearch(id) {
+      let result = reports.find(r => r.id === id);
+      let resultDiv = document.getElementById("searchResult");
+
+      if (result) {
+        selectedId = id;
+        resultDiv.classList.remove("hidden");
+        document.getElementById("resultDetails").textContent =
+          `ID: ${result.id}, Type: ${result.type}, Location: ${result.location}, Status: ${result.status}`;
+        document.getElementById("updateStatus").value = result.status;
+      } else {
+        resultDiv.classList.add("hidden");
+        alert("Request ID not found!");
+      }
+    }
+
+    function updateRequest() {
+      let newStatus = document.getElementById("updateStatus").value;
+      let report = reports.find(r => r.id === selectedId);
+      if (report) {
+        report.status = newStatus;
+        localStorage.setItem("reports", JSON.stringify(reports));
+        updateDashboard();
+        alert("Status updated successfully!");
+      }
+    }
+
+    function drawCharts() {
+      let ctx1 = document.getElementById("statusChart").getContext("2d");
+      let ctx2 = document.getElementById("typeChart").getContext("2d");
+
+      let pending = reports.filter(r => r.status === "Pending").length;
+      let completed = reports.filter(r => r.status === "Completed").length;
+
+      new Chart(ctx1, {
+        type: "pie",
+        data: {
+          labels: ["Pending", "Completed"],
+          datasets: [{
+            data: [pending, completed],
+            backgroundColor: ["#facc15", "#2563eb"]
+          }]
+        }
+      });
+
+      let typeCounts = {};
+      reports.forEach(r => {
+        typeCounts[r.type] = (typeCounts[r.type] || 0) + 1;
+      });
+
+      new Chart(ctx2, {
+        type: "bar",
+        data: {
+          labels: Object.keys(typeCounts),
+          datasets: [{
+            label: "Requests",
+            data: Object.values(typeCounts),
+            backgroundColor: "#22c55e"
+          }]
+        }
+      });
+    }
+
+    // QR Code Scanner
+    function startScanner() {
+      let qrReader = new Html5Qrcode("qrReader");
+      qrReader.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 200 },
+        (decodedText) => {
+          qrReader.stop();
+          handleSearch(decodedText);
+        },
+        (err) => { }
+      ).catch(err => {
+        console.error("Unable to start scanning.", err);
+      });
+    }
+
+    window.onload = () => {
+      updateDashboard();
+      startScanner();
+    };
+  </script>
+</body>
+</html>
